@@ -1,5 +1,6 @@
 from typing import List, Tuple, Optional
 import math
+import os
 import torch
 
 from tqdm import tqdm
@@ -29,11 +30,17 @@ def get_solver(name:str, **kwargs):
 
 
 class StableDiffusion3Base():
-    def __init__(self, model_key:str='stabilityai/stable-diffusion-3-medium-diffusers', device='cuda', dtype=torch.float16):
+    def __init__(self, model_key:str='stabilityai/stable-diffusion-3-medium-diffusers', device='cuda', dtype=torch.float16, cache_dir:str=None, hf_token:str=None):
         self.device = device
         self.dtype = dtype
 
-        pipe = StableDiffusion3Pipeline.from_pretrained(model_key, torch_dtype=self.dtype)
+        if cache_dir is None:
+            cache_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'models')
+
+        if hf_token is None:
+            hf_token = os.environ.get('HF_TOKEN', None) or os.environ.get('HUGGINGFACE_HUB_TOKEN', None)
+
+        pipe = StableDiffusion3Pipeline.from_pretrained(model_key, torch_dtype=self.dtype, cache_dir=cache_dir, token=hf_token)
 
         self.scheduler = pipe.scheduler
 
@@ -131,8 +138,8 @@ class StableDiffusion3Base():
         return v
 
 class SD3Euler(StableDiffusion3Base):
-    def __init__(self, model_key:str='stabilityai/stable-diffusion-3-medium-diffusers', device='cuda'):
-        super().__init__(model_key=model_key, device=device)
+    def __init__(self, model_key:str='stabilityai/stable-diffusion-3-medium-diffusers', device='cuda', cache_dir:str=None, hf_token:str=None):
+        super().__init__(model_key=model_key, device=device, cache_dir=cache_dir, hf_token=hf_token)
 
     def inversion(self, src_img, prompts: List[str], NFE:int, cfg_scale: float=1.0, batch_size: int=1,
                   prompt_emb:Optional[List[torch.Tensor]]=None,

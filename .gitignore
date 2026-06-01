@@ -1,0 +1,4 @@
+models/
+workdir/
+__pycache__/
+*.pyc

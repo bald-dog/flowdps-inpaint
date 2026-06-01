@@ -58,6 +58,55 @@ def deg_inpainting(deg_config, device):
                                 device)
     return A_funcs
 
+@register_degradation(name='inpainting_random_rect')
+def deg_inpainting_random_rect(deg_config, device):
+    """Generate a random rectangular mask covering 20%-30% of the image area."""
+    img_size = deg_config.image_size
+    total_pixels = img_size * img_size
+
+    # Random mask area between 20% and 30%
+    mask_ratio = np.random.uniform(0.20, 0.30)
+    mask_area = int(total_pixels * mask_ratio)
+
+    # Random rectangle dimensions with random aspect ratio
+    # Pick a random width, then compute height = mask_area / width
+    aspect = np.random.uniform(0.5, 2.0)
+    # w * h = mask_area, h/w = aspect => w^2 * aspect = mask_area => w = sqrt(mask_area / aspect)
+    w = int(np.sqrt(mask_area / aspect))
+    h = int(mask_area / w)
+
+    # Ensure within bounds
+    w = max(1, min(w, img_size - 4))
+    h = max(1, min(h, img_size - 4))
+
+    # Random position (ensure rectangle fully inside image)
+    max_top = img_size - h
+    max_left = img_size - w
+    top = np.random.randint(0, max_top + 1)
+    left = np.random.randint(0, max_left + 1)
+
+    actual_ratio = (w * h) / total_pixels * 100
+    print(f"[RandomRect] mask size: {h}x{w}, position: ({top},{left}), area: {actual_ratio:.1f}%")
+
+    # Build binary mask: 1 = kept, 0 = masked
+    mask_2d = torch.ones(img_size, img_size, device=device)
+    mask_2d[top:top+h, left:left+w] = 0
+
+    # Convert to missing_indices (same convention as existing inpainting)
+    mask_1d = mask_2d.reshape(-1)
+    missing_r = torch.nonzero(mask_1d == 0).long().reshape(-1) * 3
+    missing_g = missing_r + 1
+    missing_b = missing_g + 1
+    missing = torch.cat([missing_r, missing_g, missing_b], dim=0)
+
+    print(f"[RandomRect] total missing pixels (RGB): {missing.shape[0]}")
+
+    A_funcs = svd_op.Inpainting(deg_config.channels,
+                                img_size,
+                                missing,
+                                device)
+    return A_funcs
+
 @register_degradation(name='denoising')
 def deg_denoise(deg_config, device):
     A_funcs = svd_op.Denoising(deg_config.channels,
