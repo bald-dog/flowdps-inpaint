@@ -99,15 +99,23 @@ def run(args):
                    args.workdir / f'label/{str(i).zfill(4)}.png',
                    normalize=True)
 
-        # Also save mask visualization for reference
-        mask_2d = (operator.At(y) != 0).float().reshape(1, 3, args.img_size, args.img_size)
-        save_image(mask_2d, args.workdir / 'mask_visualization.png')
+        # Hard consistency composite: M⊙original + (1−M)⊙reconstruction
+        # mask_2d: 1=kept (visible), 0=masked (hole)
+        # Kept regions → original, Masked regions → reconstruction
+        mask = operator.mask_2d  # [H, W], 1=kept, 0=masked
+        mask_3c = mask.unsqueeze(0).unsqueeze(0).repeat(1, 3, 1, 1).float()  # [1, 3, H, W]
+        composite = mask_3c * img + (1 - mask_3c) * out
+        save_image(composite, args.workdir / f'composite/{str(i).zfill(4)}.png', normalize=True)
+
+        # Mask visualization
+        save_image(mask_3c, args.workdir / 'mask_visualization.png')
 
         print(f"\nSaved to {args.workdir}/")
-        print("  input/  - masked measurement (model input)")
-        print("  recon/  - FlowDPS reconstruction")
-        print("  label/  - original image")
-        print("  mask_visualization.png - binary mask overlay")
+        print("  input/    - masked measurement (model input)")
+        print("  recon/    - FlowDPS reconstruction")
+        print("  label/    - original image")
+        print("  composite/ - hard consistency: original in visible + recon in masked")
+        print("  mask_visualization.png - binary mask (white=kept, black=masked)")
 
         if (i + 1) == args.num_samples:
             break
@@ -135,5 +143,6 @@ if __name__ == "__main__":
     args.workdir.joinpath('input').mkdir(parents=True, exist_ok=True)
     args.workdir.joinpath('recon').mkdir(parents=True, exist_ok=True)
     args.workdir.joinpath('label').mkdir(parents=True, exist_ok=True)
+    args.workdir.joinpath('composite').mkdir(parents=True, exist_ok=True)
 
     run(args)

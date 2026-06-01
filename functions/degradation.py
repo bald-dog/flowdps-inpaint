@@ -105,6 +105,8 @@ def deg_inpainting_random_rect(deg_config, device):
                                 img_size,
                                 missing,
                                 device)
+    # Attach mask for downstream compositing (1=kept, 0=masked)
+    A_funcs.mask_2d = mask_2d
     return A_funcs
 
 @register_degradation(name='denoising')
